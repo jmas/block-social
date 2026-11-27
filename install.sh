@@ -48,7 +48,11 @@ if [ -d /etc/block-social ]; then
 fi
 
 echo "[*] installing dependencies..."
-opkg install --force-reinstall "$TMP/ipk/"*.ipk
+if ! opkg install --force-reinstall "$TMP/ipk/"*.ipk; then
+  echo "[!] bundled kmods do not match this kernel; trying repo..."
+  opkg update || true
+  opkg install kmod-ipt-filter iptables-mod-filter || true
+fi
 
 echo "[*] installing block-social..."
 opkg install --force-reinstall "$TMP/block-social.ipk"
