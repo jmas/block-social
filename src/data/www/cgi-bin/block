@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /etc/block-social/block.cgi

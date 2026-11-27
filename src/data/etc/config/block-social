@@ -1,0 +1,4 @@
+config main 'main'
+	option enabled '1'
+	option family_dns '1'
+	option harden '1'

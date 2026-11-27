@@ -1,0 +1,65 @@
+#!/bin/sh
+# block-social CLI
+UCI=block-social.main
+INIT=/etc/init.d/block-social
+DIR=/etc/block-social
+
+status() {
+  enabled=$(uci -q get $UCI.enabled)
+  if [ "$enabled" = "1" ] && [ -s /tmp/dnsmasq.d/block-social.conf ]; then
+    echo "Блокування: УВІМКНЕНО"
+  else
+    echo "Блокування: ВИМКНЕНО"
+  fi
+  echo "Доменів у списку: $(grep -c -v '^#' "$DIR/blacklist" 2>/dev/null)"
+  echo "DNS-правил: $(grep -c '^address=/' /tmp/dnsmasq.d/block-social.conf 2>/dev/null)"
+  echo "SNI-правил: $(iptables -w 5 -S BLOCK_SNI 2>/dev/null | grep -c '^-A')"
+  if [ "$(uci -q get $UCI.family_dns)" = "1" ]; then
+    echo "Family DNS: AdGuard Family (18+)"
+  else
+    echo "Family DNS: вимкнено"
+  fi
+  for d in youtube.com tiktok.com facebook.com instagram.com; do
+    r=$(nslookup "$d" 127.0.0.1 2>/dev/null | awk '/^Address [0-9]/{print $3; exit}')
+    [ -n "$r" ] || r="ЗАБЛОКОВАНО"
+    printf '  %-16s -> %s\n' "$d" "$r"
+  done
+}
+
+case "$1" in
+  on)
+    uci set $UCI.enabled='1'; uci commit block-social
+    $INIT restart
+    echo "Блокування увімкнено."
+    ;;
+  off)
+    uci set $UCI.enabled='0'; uci commit block-social
+    $INIT stop
+    echo "Блокування вимкнено."
+    ;;
+  status)
+    status
+    ;;
+  update)
+    $INIT reload
+    echo "Застосовано."
+    ;;
+  family)
+    case "$2" in
+      on)  uci set $UCI.family_dns='1'; uci commit block-social; $INIT reload; echo "Family DNS увімкнено." ;;
+      off) uci set $UCI.family_dns='0'; uci commit block-social; $INIT reload; echo "Family DNS вимкнено." ;;
+      status) status ;;
+      *) echo "Використання: block-social family on|off|status" ;;
+    esac
+    ;;
+  harden)
+    case "$2" in
+      on)  uci set $UCI.harden='1'; uci commit block-social; sh "$DIR/harden.sh"; echo "WAN hardening увімкнено." ;;
+      off) uci set $UCI.harden='0'; uci commit block-social; echo "WAN hardening вимкнено." ;;
+      *) echo "Використання: block-social harden on|off" ;;
+    esac
+    ;;
+  *)
+    echo "Використання: block-social on|off|status|update|family on|off|harden on|off"
+    ;;
+esac

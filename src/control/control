@@ -1,0 +1,10 @@
+Package: block-social
+Version: 1.0.4
+Depends: iptables
+Source: local
+Section: net
+Priority: optional
+Maintainer: local
+Architecture: all
+Installed-Size: 80
+Description: Block social media and junk sites via DNS + TLS SNI with a LAN web UI

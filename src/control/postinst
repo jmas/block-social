@@ -1,0 +1,53 @@
+#!/bin/sh
+DIR=/etc/block-social
+
+mkdir -p "$DIR" /www/cgi-bin
+if [ ! -f "$DIR/webpass" ]; then
+  PASS=$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-14)
+  printf '%s' "$PASS" | sha256sum | cut -d' ' -f1 > "$DIR/webpass"
+  printf '%s\n' "$PASS" > "$DIR/webpass.txt"
+fi
+[ -f "$DIR/csrf" ] || openssl rand -hex 16 > "$DIR/csrf"
+chmod 600 "$DIR/webpass" "$DIR/webpass.txt" "$DIR/csrf" 2>/dev/null
+
+ln -sf "$DIR/block.cgi" /www/cgi-bin/block
+ln -sf "$DIR/block-social" /usr/bin/block-social
+chmod +x "$DIR"/*.sh "$DIR/block.cgi" "$DIR/block-social" 2>/dev/null
+
+if [ ! -e /etc/init.d/block-social ]; then
+  ln -sf "$DIR/init.d" /etc/init.d/block-social
+fi
+chmod +x /etc/init.d/block-social 2>/dev/null
+/etc/init.d/block-social enable >/dev/null 2>&1
+
+# boot hook (survives GL firmware updates and package removal)
+if ! grep -q 'block-social.ipk' /etc/rc.local 2>/dev/null; then
+  sed -i '/block-social/d' /etc/rc.local 2>/dev/null
+  if grep -q '^exit 0' /etc/rc.local 2>/dev/null; then
+    awk 'BEGIN{a=0} /^exit 0$/ && !a {print "[ -x /etc/block-social/boot.sh ] || { [ -f /etc/block-social/block-social.ipk ] && opkg install --force-reinstall /etc/block-social/block-social.ipk >/dev/null 2>&1; }"; print "[ -x /etc/block-social/boot.sh ] && /etc/block-social/boot.sh >/dev/null 2>&1"; a=1} {print}' \
+      /etc/rc.local > /tmp/rc.local.new && mv /tmp/rc.local.new /etc/rc.local
+  else
+    echo '[ -x /etc/block-social/boot.sh ] || { [ -f /etc/block-social/block-social.ipk ] && opkg install --force-reinstall /etc/block-social/block-social.ipk >/dev/null 2>&1; }' >> /etc/rc.local
+    echo '[ -x /etc/block-social/boot.sh ] && /etc/block-social/boot.sh >/dev/null 2>&1' >> /etc/rc.local
+  fi
+  chmod +x /etc/rc.local 2>/dev/null
+fi
+
+# preserve the extension across sysupgrade
+if ! grep -q '^/etc/block-social/' /etc/sysupgrade.conf 2>/dev/null; then
+  cat >> /etc/sysupgrade.conf <<'EOF'
+/etc/block-social/
+/etc/config/block-social
+/etc/init.d/block-social
+/etc/rc.d/S99block-social
+/etc/rc.local
+/www/cgi-bin/block
+/usr/bin/block-social
+/etc/uci-defaults/99-block-social
+/lib/upgrade/keep.d/block-social
+/etc/sysupgrade.conf
+EOF
+fi
+
+sh "$DIR/apply.sh" >/dev/null 2>&1
+exit 0

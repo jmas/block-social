@@ -1,0 +1,6 @@
+#!/bin/sh
+if [ ! -x /etc/block-social/boot.sh ] && [ -f /etc/block-social/block-social.ipk ]; then
+  opkg install --force-reinstall /etc/block-social/block-social.ipk >/dev/null 2>&1
+fi
+[ -x /etc/block-social/boot.sh ] && /etc/block-social/boot.sh
+exit 0

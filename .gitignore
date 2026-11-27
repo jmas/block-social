@@ -1,0 +1,9 @@
+.DS_Store
+*.swp
+src/control.tar.gz
+src/data.tar.gz
+src/block-social.ipk
+src/ipkroot/
+webpass
+webpass.txt
+csrf

@@ -1,0 +1,10 @@
+/etc/block-social/
+/etc/config/block-social
+/etc/init.d/block-social
+/etc/rc.d/S99block-social
+/etc/rc.local
+/www/cgi-bin/block
+/usr/bin/block-social
+/etc/uci-defaults/99-block-social
+/lib/upgrade/keep.d/block-social
+/etc/sysupgrade.conf
