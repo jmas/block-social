@@ -26,6 +26,12 @@
 curl -4 -fsSL https://raw.githubusercontent.com/jmas/block-social/main/install.sh | sh
 ```
 
+Зафіксована версія:
+
+```sh
+curl -4 -fsSL https://raw.githubusercontent.com/jmas/block-social/main/install.sh | REF=v1.0.4 sh
+```
+
 Скрипт:
 
 - завантажує `.ipk` та залежності (`kmod-ipt-filter`, `iptables-mod-filter`, `kmod-lib-textsearch`);
@@ -166,4 +172,8 @@ build.sh          # збірка
 
 ## Ліцензія
 
-MIT. Використовуйте на власний розсуд.
+MIT для коду розширення.
+
+Залежності в `dist/ipk/` (`kmod-ipt-filter`, `kmod-lib-textsearch`,
+`iptables-mod-filter`) — з репозиторію GL.iNet/OpenWrt і залишаються під
+їхніми ліцензіями (GPL-2.0 та відповідні).
