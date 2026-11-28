@@ -149,22 +149,19 @@ case "$ACTION" in
       cp "$LIST" "$LIST.old"
       printf '%s\n' "$NEW" > "$LIST.tmp" && mv "$LIST.tmp" "$LIST"
       chmod 600 "$LIST"
+      grep -v '^#' "$LIST.old" 2>/dev/null | grep . > /tmp/bs-old.$$
+      grep -v '^#' "$LIST" 2>/dev/null | grep . > /tmp/bs-new.$$
+      grep -vxFf /tmp/bs-new.$$ /tmp/bs-old.$$ > /tmp/bs-removed.$$
       SNI_CHANGED=0
       for f in "$SNI_LIST" "$CUSTOM_SNI"; do
         [ -f "$f" ] || continue
         cp "$f" "$f.old"
-        while IFS= read -r d; do
-          case "$d" in ''|'#'*) echo "$d"; continue;; esac
-          if grep -qx "$d" "$LIST.old" 2>/dev/null && ! grep -qx "$d" "$LIST" 2>/dev/null; then
-            continue
-          fi
-          echo "$d"
-        done < "$f.old" > "$f.tmp"
+        grep -vxFf /tmp/bs-removed.$$ "$f.old" > "$f.tmp"
         mv "$f.tmp" "$f"
         cmp -s "$f" "$f.old" || SNI_CHANGED=1
         rm -f "$f.old"
       done
-      rm -f "$LIST.old"
+      rm -f /tmp/bs-old.$$ /tmp/bs-new.$$ /tmp/bs-removed.$$ "$LIST.old"
       if [ "$(uci -q get block-social.main.enabled)" != "1" ]; then
         MSG="Список збережено. Блокування вимкнено — натисніть «Увімкнути»."
       elif [ "$SNI_CHANGED" = "1" ]; then

@@ -35,10 +35,12 @@ sh "$DIR/dns.sh"
 # flow offload bypasses iptables -> disable it
 off=$(uci -q get firewall.@defaults[0].flow_offloading)
 offh=$(uci -q get firewall.@defaults[0].flow_offloading_hw)
+FW_RELOAD=0
 if [ "$off" != "0" ] || [ "$offh" != "0" ]; then
   uci set firewall.@defaults[0].flow_offloading='0'
   uci set firewall.@defaults[0].flow_offloading_hw='0'
   uci commit firewall
+  FW_RELOAD=1
 fi
 
 # make SNI rules survive firewall reload
@@ -50,10 +52,14 @@ if ! uci show firewall 2>/dev/null | grep -q "path='$DIR/firewall.sh'"; then
   uci commit firewall
 fi
 
-/etc/init.d/firewall reload >/dev/null 2>&1
-i=0
-while ps 2>/dev/null | grep -q '[f]w3 reload'; do
-  i=$((i+1))
-  [ "$i" -ge 20 ] && break
-  sleep 1
-done
+if [ "$FW_RELOAD" = "1" ]; then
+  /etc/init.d/firewall reload >/dev/null 2>&1
+  i=0
+  while ps 2>/dev/null | grep -q '[f]w3 reload'; do
+    i=$((i+1))
+    [ "$i" -ge 20 ] && break
+    sleep 1
+  done
+else
+  sh "$DIR/firewall.sh" >/dev/null 2>&1
+fi

@@ -1,56 +1,49 @@
 #!/bin/sh
-# block-social: rebuild SNI/QUIC firewall chains (called by fw3 include)
+# block-social: rebuild SNI/QUIC chains atomically via iptables-restore
 DIR=/etc/block-social
 CHAIN=BLOCK_SNI
 CHAIN6=BLOCK_SNI6
+TMP=/tmp/block-social-sni.rules
+TMP6=/tmp/block-social-sni6.rules
 
-# DNS-only fallback if xt_string is not installed
 iptables -m string --help >/dev/null 2>&1 || exit 0
 
-iptables -N $CHAIN 2>/dev/null
-iptables -F $CHAIN
-ip6tables -N $CHAIN6 2>/dev/null
-ip6tables -F $CHAIN6
+{
+  echo '*filter'
+  echo ":$CHAIN - [0:0]"
+  echo "-A $CHAIN -p udp --dport 443 -j REJECT --reject-with icmp-port-unreachable"
+  [ -f "$DIR/sni.list" ] && grep -v '^#' "$DIR/sni.list" | grep . | while IFS= read -r d; do
+    echo "-A $CHAIN -p tcp --dport 443 -i br-+ -m connbytes --connbytes 0:8 --connbytes-dir original --connbytes-mode packets -m string --string \"$d\" --algo bm --to 1500 -j REJECT --reject-with tcp-reset"
+  done
+  [ -f "$DIR/custom-sni" ] && grep -v '^#' "$DIR/custom-sni" | grep . | while IFS= read -r d; do
+    echo "-A $CHAIN -p tcp --dport 443 -i br-+ -m connbytes --connbytes 0:8 --connbytes-dir original --connbytes-mode packets -m string --string \"$d\" --algo bm --to 1500 -j REJECT --reject-with tcp-reset"
+  done
+  [ -f "$DIR/sni.hex" ] && grep -v '^#' "$DIR/sni.hex" | grep . | while IFS= read -r h; do
+    echo "-A $CHAIN -p tcp --dport 443 -i br-+ -m connbytes --connbytes 0:8 --connbytes-dir original --connbytes-mode packets -m string --hex-string \"$h\" --algo bm --to 1500 -j REJECT --reject-with tcp-reset"
+  done
+  echo 'COMMIT'
+} > "$TMP"
 
-iptables -A $CHAIN -p udp --dport 443 -j REJECT --reject-with icmp-port-unreachable
-ip6tables -A $CHAIN6 -p udp --dport 443 -j REJECT --reject-with icmp6-port-unreachable
+{
+  echo '*filter'
+  echo ":$CHAIN6 - [0:0]"
+  echo "-A $CHAIN6 -p udp --dport 443 -j REJECT --reject-with icmp6-port-unreachable"
+  [ -f "$DIR/sni.list" ] && grep -v '^#' "$DIR/sni.list" | grep . | while IFS= read -r d; do
+    echo "-A $CHAIN6 -p tcp --dport 443 -i br-+ -m connbytes --connbytes 0:8 --connbytes-dir original --connbytes-mode packets -m string --string \"$d\" --algo bm --to 1500 -j REJECT --reject-with tcp-reset"
+  done
+  [ -f "$DIR/custom-sni" ] && grep -v '^#' "$DIR/custom-sni" | grep . | while IFS= read -r d; do
+    echo "-A $CHAIN6 -p tcp --dport 443 -i br-+ -m connbytes --connbytes 0:8 --connbytes-dir original --connbytes-mode packets -m string --string \"$d\" --algo bm --to 1500 -j REJECT --reject-with tcp-reset"
+  done
+  [ -f "$DIR/sni.hex" ] && grep -v '^#' "$DIR/sni.hex" | grep . | while IFS= read -r h; do
+    echo "-A $CHAIN6 -p tcp --dport 443 -i br-+ -m connbytes --connbytes 0:8 --connbytes-dir original --connbytes-mode packets -m string --hex-string \"$h\" --algo bm --to 1500 -j REJECT --reject-with tcp-reset"
+  done
+  echo 'COMMIT'
+} > "$TMP6"
 
-add_sni() {
-  iptables -A $CHAIN -p tcp --dport 443 -i br-+ \
-    -m connbytes --connbytes 0:8 --connbytes-dir original --connbytes-mode packets \
-    -m string --string "$1" --algo bm --to 1500 \
-    -j REJECT --reject-with tcp-reset
-  ip6tables -A $CHAIN6 -p tcp --dport 443 -i br-+ \
-    -m connbytes --connbytes 0:8 --connbytes-dir original --connbytes-mode packets \
-    -m string --string "$1" --algo bm --to 1500 \
-    -j REJECT --reject-with tcp-reset
-}
+iptables-restore -w 5 --noflush "$TMP"
+ip6tables-restore -w 5 --noflush "$TMP6"
 
-add_hex() {
-  iptables -A $CHAIN -p tcp --dport 443 -i br-+ \
-    -m connbytes --connbytes 0:8 --connbytes-dir original --connbytes-mode packets \
-    -m string --hex-string "$1" --algo bm --to 1500 \
-    -j REJECT --reject-with tcp-reset
-  ip6tables -A $CHAIN6 -p tcp --dport 443 -i br-+ \
-    -m connbytes --connbytes 0:8 --connbytes-dir original --connbytes-mode packets \
-    -m string --hex-string "$1" --algo bm --to 1500 \
-    -j REJECT --reject-with tcp-reset
-}
+iptables -w 5 -C FORWARD -j $CHAIN 2>/dev/null || iptables -w 5 -I FORWARD 1 -j $CHAIN
+ip6tables -w 5 -C FORWARD -j $CHAIN6 2>/dev/null || ip6tables -w 5 -I FORWARD 1 -j $CHAIN6
 
-[ -f "$DIR/sni.list" ] && while read -r d; do
-  case "$d" in ''|'#'*) continue;; esac
-  add_sni "$d"
-done < "$DIR/sni.list"
-
-[ -f "$DIR/custom-sni" ] && while read -r d; do
-  case "$d" in ''|'#'*) continue;; esac
-  add_sni "$d"
-done < "$DIR/custom-sni"
-
-[ -f "$DIR/sni.hex" ] && while read -r h; do
-  case "$h" in ''|'#'*) continue;; esac
-  add_hex "$h"
-done < "$DIR/sni.hex"
-
-iptables -C FORWARD -j $CHAIN 2>/dev/null || iptables -I FORWARD 1 -j $CHAIN
-ip6tables -C FORWARD -j $CHAIN6 2>/dev/null || ip6tables -I FORWARD 1 -j $CHAIN6
+rm -f "$TMP" "$TMP6"
