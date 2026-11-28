@@ -7,6 +7,7 @@ PASSFILE=/etc/block-social/webpass
 CSRFILE=/etc/block-social/csrf
 LIST=/etc/block-social/blacklist
 CUSTOM_SNI=/etc/block-social/custom-sni
+SNI_LIST=/etc/block-social/sni.list
 TOOL=/etc/block-social/block-social
 
 http_401() {
@@ -145,10 +146,30 @@ case "$ACTION" in
     elif [ -n "$BAD" ]; then
       MSG="Помилка: некоректний рядок: $BAD (домени — малими літерами, без http://)"
     else
+      cp "$LIST" "$LIST.old"
       printf '%s\n' "$NEW" > "$LIST.tmp" && mv "$LIST.tmp" "$LIST"
       chmod 600 "$LIST"
+      SNI_CHANGED=0
+      for f in "$SNI_LIST" "$CUSTOM_SNI"; do
+        [ -f "$f" ] || continue
+        cp "$f" "$f.old"
+        while IFS= read -r d; do
+          case "$d" in ''|'#'*) echo "$d"; continue;; esac
+          if grep -qx "$d" "$LIST.old" 2>/dev/null && ! grep -qx "$d" "$LIST" 2>/dev/null; then
+            continue
+          fi
+          echo "$d"
+        done < "$f.old" > "$f.tmp"
+        mv "$f.tmp" "$f"
+        cmp -s "$f" "$f.old" || SNI_CHANGED=1
+        rm -f "$f.old"
+      done
+      rm -f "$LIST.old"
       if [ "$(uci -q get block-social.main.enabled)" != "1" ]; then
         MSG="Список збережено. Блокування вимкнено — натисніть «Увімкнути»."
+      elif [ "$SNI_CHANGED" = "1" ]; then
+        $TOOL update >/dev/null 2>&1
+        MSG="Список і SNI оновлено."
       else
         $TOOL update-dns >/dev/null 2>&1
         MSG="Список збережено та застосовано."
@@ -299,7 +320,7 @@ ${MSG:+<div class="msg">$MSG_HTML</div>}
     <div class="row" style="margin-top:10px">
       <button>Зберегти та застосувати</button>
       <span class="note">Рядки з <code>#</code> — коментарі. Один домен на рядок, без <code>http://</code>.</span>
-      <p class="note">Це DNS-рівень. Вбудовані SNI-правила (YouTube/TikTok/Facebook/Instagram та інші) можуть далі блокувати сайт навіть після видалення з цього списку. Щоб вимкнути все — кнопка «Вимкнути блокування».</p>
+      <p class="note">При видаленні домену він також знімається зі SNI-списку (якщо був там). Якщо сайт усе ще блокується — перевірте <code>sni.list</code> або натисніть «Вимкнути блокування».</p>
     </div>
   </form>
 </div>
