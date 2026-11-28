@@ -20,7 +20,7 @@ http_401() {
 http_403() {
   printf 'Status: 403 Forbidden\r\n'
   printf 'Content-Type: text/html; charset=utf-8\r\n\r\n'
-  printf '<!doctype html><meta charset="utf-8"><h1>403 Forbidden</h1>'
+  printf '<!doctype html><meta charset="utf-8"><h1>403 Forbidden</h1><p>CSRF token expired. Reload the page and try again.</p>'
   exit 0
 }
 
@@ -64,6 +64,13 @@ BODY=""
 
 if [ "$REQUEST_METHOD" = "POST" ]; then
   [ -n "$CSRF_IN" ] && [ "$CSRF_IN" = "$TOKEN" ] || http_403
+fi
+
+# state-changing actions only via POST
+if [ "$REQUEST_METHOD" != "POST" ]; then
+  case "$ACTION" in
+    on|off|family_on|family_off|add|del|save|pass) ACTION="" ;;
+  esac
 fi
 
 case "$ACTION" in
@@ -118,28 +125,32 @@ case "$ACTION" in
     ;;
   save)
     CONTENT_ENC=${BODY#content=}
-    NEW=$(urldecode "$CONTENT_ENC")
+    NEW=$(urldecode "$CONTENT_ENC" | tr -d '\r')
     BAD=""
     OLDIFS=$IFS
     IFS='
 '
     for line in $NEW; do
       case "$line" in ''|'#'*) continue;; esac
+      line=$(printf '%s' "$line" | sed 's/[[:space:]]*$//')
+      [ -z "$line" ] && continue
       if ! valid_domain "$line"; then
         BAD="$line"
         break
       fi
     done
     IFS=$OLDIFS
-    if [ -n "$BAD" ]; then
+    if [ -z "$(printf '%s\n' "$NEW" | grep -v '^#' | grep .)" ]; then
+      MSG="Помилка: список порожній — зміни не збережено."
+    elif [ -n "$BAD" ]; then
       MSG="Помилка: некоректний рядок: $BAD (домени — малими літерами, без http://)"
     else
       printf '%s\n' "$NEW" > "$LIST.tmp" && mv "$LIST.tmp" "$LIST"
       chmod 600 "$LIST"
-      if [ -f /etc/block-social.disabled ]; then
+      if [ "$(uci -q get block-social.main.enabled)" != "1" ]; then
         MSG="Список збережено. Блокування вимкнено — натисніть «Увімкнути»."
       else
-        $TOOL update >/dev/null 2>&1
+        $TOOL update-dns >/dev/null 2>&1
         MSG="Список збережено та застосовано."
       fi
     fi
@@ -288,6 +299,7 @@ ${MSG:+<div class="msg">$MSG_HTML</div>}
     <div class="row" style="margin-top:10px">
       <button>Зберегти та застосувати</button>
       <span class="note">Рядки з <code>#</code> — коментарі. Один домен на рядок, без <code>http://</code>.</span>
+      <p class="note">Це DNS-рівень. Вбудовані SNI-правила (YouTube/TikTok/Facebook/Instagram та інші) можуть далі блокувати сайт навіть після видалення з цього списку. Щоб вимкнути все — кнопка «Вимкнути блокування».</p>
     </div>
   </form>
 </div>

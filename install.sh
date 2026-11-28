@@ -45,6 +45,7 @@ if [ -d /etc/block-social ]; then
   cp /etc/block-social/blacklist "$TMP/blacklist" 2>/dev/null || true
   cp /etc/block-social/custom-sni "$TMP/custom-sni" 2>/dev/null || true
   cp /etc/block-social/webpass "$TMP/webpass" 2>/dev/null || true
+  cp /etc/block-social/csrf "$TMP/csrf" 2>/dev/null || true
 fi
 
 echo "[*] installing dependencies..."
@@ -62,6 +63,7 @@ cp "$TMP/block-social.ipk" /etc/block-social/block-social.ipk
 [ -f "$TMP/blacklist" ] && cp "$TMP/blacklist" /etc/block-social/blacklist
 [ -f "$TMP/custom-sni" ] && cp "$TMP/custom-sni" /etc/block-social/custom-sni
 [ -f "$TMP/webpass" ] && cp "$TMP/webpass" /etc/block-social/webpass && chmod 600 /etc/block-social/webpass
+[ -f "$TMP/csrf" ] && cp "$TMP/csrf" /etc/block-social/csrf && chmod 600 /etc/block-social/csrf
 
 echo "[*] applying..."
 [ -x /etc/block-social/boot.sh ] && /etc/block-social/boot.sh

@@ -44,6 +44,10 @@ case "$1" in
     $INIT reload
     echo "Застосовано."
     ;;
+  update-dns)
+    sh "$DIR/dns.sh"
+    echo "DNS-список застосовано."
+    ;;
   family)
     case "$2" in
       on)  uci set $UCI.family_dns='1'; uci commit block-social; $INIT reload; echo "Family DNS увімкнено." ;;
@@ -60,6 +64,6 @@ case "$1" in
     esac
     ;;
   *)
-    echo "Використання: block-social on|off|status|update|family on|off|harden on|off"
+    echo "Використання: block-social on|off|status|update|update-dns|family on|off|harden on|off"
     ;;
 esac

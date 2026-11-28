@@ -4,6 +4,7 @@
 /etc/block-social/block.cgi
 /etc/block-social/boot.sh
 /etc/block-social/custom-sni
+/etc/block-social/dns.sh
 /etc/block-social/firewall.sh
 /etc/block-social/harden.sh
 /etc/block-social/init.d

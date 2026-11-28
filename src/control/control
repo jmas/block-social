@@ -1,5 +1,5 @@
 Package: block-social
-Version: 1.0.4
+Version: 1.0.5
 Depends: iptables
 Source: local
 Section: net
