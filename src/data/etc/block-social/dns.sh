@@ -2,21 +2,6 @@
 # block-social: apply DNS blocklist only (fast path for web UI saves)
 DIR=/etc/block-social
 CONF=/tmp/dnsmasq.d/block-social.conf
-LOCK=/var/run/block-social-dns.lock
-
-if [ -d "$LOCK" ]; then
-  pid=$(cat "$LOCK/pid" 2>/dev/null)
-  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then :; else rm -rf "$LOCK"; fi
-fi
-i=0
-while ! mkdir "$LOCK" 2>/dev/null; do
-  i=$((i+1))
-  [ "$i" -ge 20 ] && exit 0
-  sleep 1
-done
-echo $$ > "$LOCK/pid"
-trap 'rm -rf "$LOCK"' EXIT INT TERM
-
 enabled=$(uci -q get block-social.main.enabled)
 [ -z "$enabled" ] && enabled=1
 if [ "$enabled" != "1" ]; then
