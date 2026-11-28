@@ -15,9 +15,9 @@ fi
 
 fetch() {
   if [ -n "$AUTH" ]; then
-    curl -4 -fsSL -H "$AUTH" "$1" -o "$2"
+    curl -4 -fsSL --connect-timeout 10 --max-time 60 -H "$AUTH" "$1" -o "$2"
   else
-    curl -4 -fsSL "$1" -o "$2"
+    curl -4 -fsSL --connect-timeout 10 --max-time 60 "$1" -o "$2"
   fi
 }
 
@@ -58,6 +58,13 @@ fi
 echo "[*] installing block-social..."
 opkg install --force-reinstall "$TMP/block-social.ipk"
 
+# pick up new conffiles if opkg preserved modified copies
+for f in /etc/block-social/*-opkg; do
+  [ -f "$f" ] || continue
+  mv "$f" "${f%-opkg}"
+done
+chmod +x /etc/block-social/*.sh /etc/block-social/block.cgi /etc/block-social/block-social 2>/dev/null
+
 mkdir -p /etc/block-social
 cp "$TMP/block-social.ipk" /etc/block-social/block-social.ipk
 [ -f "$TMP/blacklist" ] && cp "$TMP/blacklist" /etc/block-social/blacklist
@@ -66,7 +73,14 @@ cp "$TMP/block-social.ipk" /etc/block-social/block-social.ipk
 [ -f "$TMP/csrf" ] && cp "$TMP/csrf" /etc/block-social/csrf && chmod 600 /etc/block-social/csrf
 
 echo "[*] applying..."
-[ -x /etc/block-social/boot.sh ] && /etc/block-social/boot.sh
+[ -x /etc/block-social/harden.sh ] && sh /etc/block-social/harden.sh >/dev/null 2>&1 || true
+if [ -x /etc/block-social/block-social ]; then
+  if [ -s /etc/block-social/custom-sni ]; then
+    /etc/block-social/block-social update || true
+  else
+    /etc/block-social/block-social update-dns || true
+  fi
+fi
 
 echo
 echo "block-social installed."
